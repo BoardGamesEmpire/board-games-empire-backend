@@ -484,6 +484,11 @@ describe('plugin update consent (approve/reject/pending)', () => {
         scope: 'household',
         activeChecks: checks,
         pendingConfig: { schema: REQUIRING_SCHEMA },
+        // One schema judges the server's settings and the household's (#697,
+        // until #581 gives each its own), so the server's satisfy the staged
+        // schema too and the activation carries them forward: the
+        // household's document is what this test tightens the schema over.
+        activeConfig: { webhookUrl: 'https://server.example.test/hook' },
       });
       await arrangeServerDecisions(plugin);
       await arrangeHouseholdGrant(plugin, household.id);
@@ -585,6 +590,9 @@ describe('plugin update consent (approve/reject/pending)', () => {
           scope: 'household',
           activeChecks: [MANAGE_DIGEST_CHECK, NEW_SERVER_CHECK],
           pendingConfig: { schema: REQUIRING_SCHEMA },
+          // The server's settings satisfy the staged schema, so the
+          // household's document is what the activation leaves failing (#697).
+          activeConfig: { webhookUrl: 'https://server.example.test/hook' },
         },
       );
       await db.client.householdPlugin.create({
