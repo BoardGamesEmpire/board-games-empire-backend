@@ -14,9 +14,16 @@ describe("the server's settings gate (#697)", () => {
     required: ['webhookUrl'],
   };
 
-  /** The re-validated active manifest a switch-on hands the gate. */
+  /**
+   * The re-validated active manifest a switch-on hands the gate: `schema` is
+   * the `server` part's, and the `household` part refuses everything, so a
+   * test that passes is judged by the server part alone (#581).
+   */
   const validatedWith = (schema: Record<string, unknown>): PluginManifestValidationResult => ({
-    manifest: buildPluginManifest({ scope: 'household', config: { schema, requiresHouseholdConfig: false } }),
+    manifest: buildPluginManifest({
+      scope: 'household',
+      config: { server: { schema }, household: { schema: { not: {} }, required: false } },
+    }),
     permissionChecks: [],
     declaredPermissions: [],
     externalPermissionChecks: [],
@@ -29,12 +36,15 @@ describe("the server's settings gate (#697)", () => {
     configSchema = new PluginConfigSchemaService();
   });
 
+  /** No plugin secret set for the Server unit (#581). */
+  const NONE: ReadonlySet<string> = new Set<string>();
+
   const gate = (schema: Record<string, unknown>, serverConfig: unknown) => () =>
-    assertServerSettingsAdmitSwitchOn(configSchema, validatedWith(schema), serverConfig as Prisma.JsonValue);
+    assertServerSettingsAdmitSwitchOn(configSchema, validatedWith(schema), serverConfig as Prisma.JsonValue, NONE);
 
   it("reads the Server unit's dormancy from the server's settings alone (#697)", () => {
     const dormancy = (schema: Record<string, unknown>, document: unknown) =>
-      serverUnitDormancyOf(configSchema, validatedWith(schema), document as Prisma.JsonValue);
+      serverUnitDormancyOf(configSchema, validatedWith(schema), document as Prisma.JsonValue, NONE);
 
     expect(dormancy(requiringSchema, { webhookUrl: 'https://server.test' })).toBeNull();
     expect(dormancy(requiringSchema, {})).toBe('needs_configuration');
@@ -69,8 +79,38 @@ describe("the server's settings gate (#697)", () => {
       expect(switchOn).toThrow(PluginConfigSchemaUnusableError);
       expect(switchOn).not.toThrow(PluginServerSettingsRequiredError);
       // The compiler's own reason, not the fallback sentence.
-      expect(switchOn).not.toThrow('the config schema cannot be used');
+      expect(switchOn).not.toThrow('the server settings schema cannot be used');
     }
+  });
+
+  it('admits every server document when the manifest has no server part: there are no server settings to fail (#581)', () => {
+    const noServerPart: PluginManifestValidationResult = {
+      ...validatedWith({}),
+      manifest: buildPluginManifest({ scope: 'household', config: { server: undefined } }),
+    };
+
+    for (const serverConfig of [{}, { anything: 42 }, null, []]) {
+      expect(serverUnitDormancyOf(configSchema, noServerPart, serverConfig as Prisma.JsonValue, NONE)).toBeNull();
+      expect(() =>
+        assertServerSettingsAdmitSwitchOn(configSchema, noServerPart, serverConfig as Prisma.JsonValue, NONE),
+      ).not.toThrow();
+    }
+  });
+
+  it('refuses a switch-on while a required server secret is not set, and admits it once set (#581)', () => {
+    const requiringToken: PluginManifestValidationResult = {
+      ...validatedWith({}),
+      manifest: buildPluginManifest({
+        scope: 'household',
+        config: { server: { schema: {}, secrets: [{ name: 'token', label: { en: 'Token' }, required: true }] } },
+      }),
+    };
+
+    expect(serverUnitDormancyOf(configSchema, requiringToken, {}, NONE)).toBe('needs_configuration');
+    expect(() => assertServerSettingsAdmitSwitchOn(configSchema, requiringToken, {}, NONE)).toThrow(
+      expect.objectContaining({ constructor: PluginServerSettingsRequiredError, pluginSlug: 'demo-sink' }),
+    );
+    expect(() => assertServerSettingsAdmitSwitchOn(configSchema, requiringToken, {}, new Set(['token']))).not.toThrow();
   });
 
   /**
@@ -85,7 +125,10 @@ describe("the server's settings gate (#697)", () => {
     ['[]', []],
     ['null', null],
   ])('agrees with the rule about the server document %s (#697)', (_name, serverConfig) => {
-    const verdict = activeManifestOf(validatedWith(requiringSchema), configSchema).judgeConfig(serverConfig);
+    const verdict = activeManifestOf(validatedWith(requiringSchema), configSchema).judgeSettings('server', {
+      document: serverConfig,
+      secrets: new Set<string>(),
+    });
 
     if (verdict === 'conforms') {
       expect(gate(requiringSchema, serverConfig)).not.toThrow();
