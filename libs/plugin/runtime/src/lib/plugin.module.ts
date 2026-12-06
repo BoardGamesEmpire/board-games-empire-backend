@@ -1,5 +1,6 @@
 import { AuditContextModule } from '@bge/actor-context';
 import { DatabaseModule, PLUGIN_ACTIVE_MANIFEST_READER } from '@bge/database';
+import { ServicesModule } from '@bge/services';
 import { Global, Module } from '@nestjs/common';
 import { PluginActivityReader } from './activity/plugin-activity.reader';
 import { PluginActivityRecorder } from './activity/plugin-activity.recorder';
@@ -27,6 +28,7 @@ import { PluginLoaderService } from './loader/plugin-loader.service';
 import { DynamicImportPluginModuleImporter, PLUGIN_MODULE_IMPORTER } from './loader/plugin-module-importer';
 import { StoredActiveManifestReader } from './manifest/stored-active-manifest.reader';
 import { ConfigurableModuleClass, MODULE_OPTIONS_TOKEN } from './plugin-module.options';
+import { PluginSecretService } from './secrets/plugin-secret.service';
 import { PluginUnitLifecycleService } from './units/plugin-unit-lifecycle.service';
 import { PluginUpdateService } from './update/plugin-update.service';
 
@@ -49,6 +51,9 @@ import { PluginUpdateService } from './update/plugin-update.service';
  *   should fire (api/worker); elsewhere the decorator is inert.
  * - `SecureHttpModule` (global) providing `SecureHttpService` — each
  *   plugin's HTTP client runs under the outbound HTTP policy (#1083).
+ * - `system.encryption_key` in the host's config (`DATA_ENCRYPTION_KEY`):
+ *   the imported `ServicesModule`'s `EncryptionService` refuses to construct
+ *   without it, and the plugin secret store encrypts with it (#581).
  *
  * `@Global()`: a single plugin runtime per process, configured ONCE by the
  * host's `forRootAsync` — the StorageModule precedent. The HTTP surface
@@ -59,7 +64,9 @@ import { PluginUpdateService } from './update/plugin-update.service';
  */
 @Global()
 @Module({
-  imports: [AuditContextModule, DatabaseModule],
+  // `ServicesModule` is not global: it supplies `EncryptionService` to the
+  // plugin secret store (#581).
+  imports: [AuditContextModule, DatabaseModule, ServicesModule],
   providers: [
     { provide: PLUGIN_MODULE_IMPORTER, useClass: DynamicImportPluginModuleImporter },
     { provide: PLUGIN_ACTIVE_MANIFEST_READER, useClass: StoredActiveManifestReader },
@@ -85,6 +92,7 @@ import { PluginUpdateService } from './update/plugin-update.service';
     PluginLifecycleService,
     PluginLoaderService,
     PluginLoadRecorder,
+    PluginSecretService,
     PluginStaticAnalysisService,
     PluginUnitLifecycleService,
     PluginUpdateService,
