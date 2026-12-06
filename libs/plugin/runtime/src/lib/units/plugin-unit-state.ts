@@ -25,15 +25,17 @@ const STATE_OF_DORMANCY: { readonly [D in PluginUnitDormancy]: D & PluginUnitSta
  * switch off is `off`, whatever else holds, because nothing would run even if
  * the rest were cured. `unavailable` comes next: the server switch is off, or
  * the unit's dormancy is `unavailable` (the stored manifest cannot be read,
- * the manifest has no surface at the unit's scope, or its config schema
- * cannot be used). Either way only a server admin can bring the unit back,
+ * the manifest has no surface at the unit's scope, its config schema cannot
+ * be used, or, for a household or user unit, the server's settings do not fit
+ * it, #697). Either way only a server admin can bring the unit back,
  * and a code that said `on` while nothing runs would mislead a client that
  * announces the code alone (the glossary's Server switch: nothing runs for
  * anyone while it is off; the ability path refuses an unreadable manifest,
  * PR #1155 review). A dormancy of `needs_configuration` follows, cured by
- * supplying a conforming document; neither is hidden behind consent the unit
- * could give and still not be served. Outstanding required permissions read
- * `review_pending`; only then `on`.
+ * supplying a conforming document (the server's, for the Server unit);
+ * neither is hidden behind consent the unit could give and still not be
+ * served. Outstanding required permissions read `review_pending`; only then
+ * `on`.
  *
  * `outstandingCount` counts required permissions only — a refused optional
  * permission switches its feature off but never holds the unit in review
