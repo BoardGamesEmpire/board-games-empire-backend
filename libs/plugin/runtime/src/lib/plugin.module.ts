@@ -28,6 +28,7 @@ import { PluginLoaderService } from './loader/plugin-loader.service';
 import { DynamicImportPluginModuleImporter, PLUGIN_MODULE_IMPORTER } from './loader/plugin-module-importer';
 import { StoredActiveManifestReader } from './manifest/stored-active-manifest.reader';
 import { ConfigurableModuleClass, MODULE_OPTIONS_TOKEN } from './plugin-module.options';
+import { PluginSecretSnapshotService } from './secrets/plugin-secret-snapshot.service';
 import { PluginSecretService } from './secrets/plugin-secret.service';
 import { PluginUnitLifecycleService } from './units/plugin-unit-lifecycle.service';
 import { PluginUpdateService } from './update/plugin-update.service';
@@ -93,6 +94,7 @@ import { PluginUpdateService } from './update/plugin-update.service';
     PluginLoaderService,
     PluginLoadRecorder,
     PluginSecretService,
+    PluginSecretSnapshotService,
     PluginStaticAnalysisService,
     PluginUnitLifecycleService,
     PluginUpdateService,
