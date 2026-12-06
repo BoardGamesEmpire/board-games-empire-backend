@@ -1969,12 +1969,14 @@ describe('PluginUpdateService', () => {
       ['a household → server re-scope', nextManifest({ scope: 'server' })],
       ['a household-scope manifest', nextManifest({ scope: 'household' })],
       [
-        'a household-scope manifest whose schema rejects a retained document',
+        'a household-scope manifest whose household part rejects a retained document',
         nextManifest({
           scope: 'household',
           config: {
-            schema: { type: 'object', properties: { webhookUrl: { type: 'string' } }, required: ['webhookUrl'] },
-            requiresHouseholdConfig: true,
+            household: {
+              schema: { type: 'object', properties: { webhookUrl: { type: 'string' } }, required: ['webhookUrl'] },
+              required: true,
+            },
           },
         }),
       ],
@@ -2000,8 +2002,10 @@ describe('PluginUpdateService', () => {
       const next = nextManifest({
         scope: 'household',
         config: {
-          schema: { type: 'object', properties: { webhookUrl: { type: 'string' } }, required: ['webhookUrl'] },
-          requiresHouseholdConfig: true,
+          household: {
+            schema: { type: 'object', properties: { webhookUrl: { type: 'string' } }, required: ['webhookUrl'] },
+            required: true,
+          },
         },
         permissions: {
           ...activeManifest.permissions,
@@ -2051,11 +2055,12 @@ describe('PluginUpdateService', () => {
         pendingPlugin(
           nextManifest({
             config: {
-              schema: { type: 'object', properties: { webhookUrl: { type: 'string' } }, required: ['webhookUrl'] },
-              requiresHouseholdConfig: false,
+              server: {
+                schema: { type: 'object', properties: { apiBase: { type: 'string' } }, required: ['apiBase'] },
+              },
             },
           }),
-          { config: { webhookUrl: 42 } },
+          { config: { apiBase: 42 } },
         ),
       );
 
